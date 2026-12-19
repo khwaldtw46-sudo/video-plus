@@ -1,0 +1,22 @@
+{
+  "id": "./",
+  "name": "Video Plus | فيديو بلس",
+  "short_name": "Video Plus",
+  "description": "مكتبتك الشخصية للفيديوهات",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0b0d",
+  "theme_color": "#0b0b0d",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
