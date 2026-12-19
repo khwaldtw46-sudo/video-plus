@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0b0d">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0b0d"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Video Plus"><link rel="manifest" href="./manifest.json"><link rel="icon" type="image/svg+xml" href="./icon.svg"><link rel="apple-touch-icon" href="./icon.svg">
 <title>Video Plus | فيديو بلس</title>
 <style>
 :root{color-scheme:dark;--bg:#0b0b0d;--surface:#151519;--surface2:#1d1d23;--line:#2a2a32;--muted:#9b9ba7;--red:#e52343;--red2:#a80f2b;--white:#f7f7fa}
@@ -81,6 +81,7 @@ async function downloadDirect(id){const v=videos.find(x=>x.id===id);if(!v||!(v.k
 function listHtml(arr,empty){return arr.length?arr.map(card).join(''):'<div class="empty">'+empty+'</div>'}
 function renderHistory(){const a=videos.filter(v=>v.watchedAt).sort((x,y)=>new Date(y.watchedAt)-new Date(x.watchedAt));$('historyList').innerHTML=listHtml(a,'لا يوجد سجل مشاهدة بعد. شغّل فيديو من مكتبتك ليظهر هنا.')}
 function renderAll(){const sorted=[...videos].sort((a,b)=>(b.id||0)-(a.id||0));$('libraryCount').textContent=videos.length+' فيديو';$('libraryList').innerHTML=listHtml(sorted,'مكتبتك فارغة حالياً. اضغط إضافة لحفظ أول فيديو.');$('favoriteList').innerHTML=listHtml(videos.filter(v=>v.favorite),'لم تضف أي فيديو للمفضلة بعد.');$('recentList').innerHTML=listHtml(sorted.slice(0,3),'أضف أول فيديو إلى مكتبتك لتراه هنا.');renderHistory()}
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}));}
 load();renderAll();
 </script>
 </body></html>
