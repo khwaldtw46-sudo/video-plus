@@ -23,6 +23,17 @@ export default function App() {
     return () => sub.remove();
   }, [handleBack]);
 
+  const handleMessage = (event) => {
+    try {
+      const data = JSON.parse(event.nativeEvent.data || "{}");
+      if (data.type === "DOWNLOAD_DIRECT" && typeof data.url === "string") {
+        const parsed = new URL(data.url);
+        const allowed = parsed.protocol === "https:" && /\\.(mp4|webm|mov|m4v|mp3|m4a|aac|ogg)$/i.test(parsed.pathname);
+        if (allowed) Linking.openURL(data.url).catch(() => {});
+      }
+    } catch (_) {}
+  };
+
   const handleNavigation = (request) => {
     const url = request.url || "";
     if (url.startsWith(HOME) || url.startsWith("https://www.youtube.com/") ||
@@ -43,7 +54,7 @@ export default function App() {
         <WebView
           ref={web}
           source={{ uri: HOME }}
-          onNavigationStateChange={(s) => setCanGoBack(s.canGoBack)}
+          onNavigationStateChange={(s) => setCanGoBack(s.canGoBack)}\n          onMessage={handleMessage}
           onShouldStartLoadWithRequest={handleNavigation}
           onLoadEnd={() => setLoading(false)}
           onError={() => setLoading(false)}
