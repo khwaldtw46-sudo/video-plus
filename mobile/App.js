@@ -54,7 +54,7 @@ export default function App() {
         <WebView
           ref={web}
           source={{ uri: HOME }}
-          onNavigationStateChange={(s) => setCanGoBack(s.canGoBack)}\n          onMessage={handleMessage}
+          onNavigationStateChange={(s) => setCanGoBack(s.canGoBack)}\n          onMessage={handleMessage}\n          injectedJavaScriptBeforeContentLoaded={"window.VP_NATIVE_DOWNLOAD = true; true;"}
           onShouldStartLoadWithRequest={handleNavigation}
           onLoadEnd={() => setLoading(false)}
           onError={() => setLoading(false)}
