@@ -2,7 +2,7 @@
   "expo": {
     "name": "Video Plus",
     "slug": "video-plus",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "scheme": "videoplus",
     "userInterfaceStyle": "dark",
@@ -14,34 +14,11 @@
       "package": "com.nexora.videoplus"
     },
     "plugins": [
-      [
-        "expo-sharing",
-        {
-          "ios": {
-            "enabled": true,
-            "activationRule": {
-              "supportsWebUrlWithMaxCount": 1,
-              "supportsText": true,
-              "supportsMovieWithMaxCount": 1
-            }
-          },
-          "android": {
-            "enabled": true,
-            "singleShareMimeTypes": [
-              "text/plain",
-              "text/uri-list",
-              "video/*"
-            ],
-            "multipleShareMimeTypes": [
-              "video/*"
-            ]
-          }
-        }
-      ]
+      "expo-sharing"
     ],
     "extra": {
       "eas": {
-        "projectId": "REPLACE_WITH_EAS_PROJECT_ID"
+        "projectId": "acd521ff-35b8-4e2b-8866-e5640a962e18"
       }
     }
   }
