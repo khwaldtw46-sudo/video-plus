@@ -2,6 +2,7 @@
   "expo": {
     "name": "Video Plus",
     "slug": "video-plus",
+    "owner": "nexora-hq-26",
     "version": "1.0.0",
     "orientation": "portrait",
     "scheme": "videoplus",
@@ -13,9 +14,6 @@
     "android": {
       "package": "com.nexora.videoplus"
     },
-    "plugins": [
-      "expo-sharing"
-    ],
     "extra": {
       "eas": {
         "projectId": "acd521ff-35b8-4e2b-8866-e5640a962e18"
