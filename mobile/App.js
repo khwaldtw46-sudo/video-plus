@@ -6,7 +6,7 @@ import * as Sharing from 'expo-sharing';
 export default function App() {
   const { resolvedSharedPayloads, isResolving, error, clearSharedPayloads } = Sharing.useIncomingShare();
   const incoming = (resolvedSharedPayloads || []).map((p, i) => ({
-    key: String(i), type: p.contentType || 'محتوى', value: p.url || p.text || p.contentUri || ''
+    key: String(i), type: p.contentType || 'محتوى', value: p.url || p.text || p.contentUri || p.content || ''
   })).filter(p => p.value);
 
   return (
@@ -24,7 +24,7 @@ export default function App() {
                 <Text style={styles.type}>{item.type}</Text>
                 <Text selectable style={styles.url}>{item.value}</Text>
               </View>
-            )) : <Text style={styles.muted}>افتح أي تطبيق، اضغط مشاركة، ثم اختر Video Plus. سيظهر الرابط هنا إذا كان نوع المشاركة مدعوماً.</Text>}
+            )) : <Text style={styles.muted}>افتح تطبيقاً يدعم مشاركة الروابط، اضغط مشاركة ثم اختر Video Plus. ستظهر المشاركة هنا إذا كان نوعها مدعوماً.</Text>}
           {!!incoming.length && <Pressable style={styles.button} onPress={clearSharedPayloads}><Text style={styles.buttonText}>تم استلام الرابط — مسح</Text></Pressable>}
         </View>
         <Text style={styles.note}>هذه نسخة تأسيسية لاستقبال الروابط. تنزيل الفيديو يعتمد على سماح المصدر بالتنزيل؛ لا يتم تجاوز حماية المنصات أو DRM.</Text>
