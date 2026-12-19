@@ -5,7 +5,7 @@ const app = express();
 app.use(express.json({ limit: "32kb" }));
 
 const PORT = process.env.PORT || 3000;
-const DIRECT_EXT = /\\.(mp4|webm|mov|m4v|mp3|m4a|aac|ogg)$/i;
+const DIRECT_EXT = /\.(mp4|webm|mov|m4v|mp3|m4a|aac|ogg)$/i;
 const SOCIAL_HOSTS = new Set([
   "instagram.com", "www.instagram.com",
   "facebook.com", "www.facebook.com", "fb.watch",
@@ -18,7 +18,7 @@ function classify(raw) {
   if (u.protocol !== "https:") return { ok: false, error: "يُقبل HTTPS فقط" };
   const host = u.hostname.toLowerCase();
   if (host === "localhost" || host.endsWith(".local") ||
-      /^\\d{1,3}(\\.\\d{1,3}){3}$/.test(host) ||
+      /^\d{1,3}(\.\d{1,3}){3}$/.test(host) ||
       host.includes(":")) {
     return { ok: false, error: "هذا النطاق غير مسموح" };
   }
