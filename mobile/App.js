@@ -28,7 +28,7 @@ export default function App() {
       const data = JSON.parse(event.nativeEvent.data || "{}");
       if (data.type === "DOWNLOAD_DIRECT" && typeof data.url === "string") {
         const parsed = new URL(data.url);
-        const allowed = parsed.protocol === "https:" && /\\.(mp4|webm|mov|m4v|mp3|m4a|aac|ogg)$/i.test(parsed.pathname);
+        const allowed = parsed.protocol === "https:" && /\.(mp4|webm|mov|m4v|mp3|m4a|aac|ogg)$/i.test(parsed.pathname);
         if (allowed) Linking.openURL(data.url).catch(() => {});
       }
     } catch (_) {}
