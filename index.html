@@ -14,7 +14,7 @@ main{max-width:760px;margin:auto;padding:16px 14px 25px}.screen{display:none}.sc
 <header><div><div class="brand">VIDEO <span>PLUS</span></div><div class="tagline">نسخة تجريبية لتنظيم روابط الفيديو</div></div><div class="avatar">VP</div></header>
 <main>
 <section id="home" class="screen active">
-<div class="hero"><div class="eyebrow">أهلاً بك في عالمك</div><h1>كل فيديوهاتك<br>بمكان واحد</h1><p>أضف روابط الفيديو التي تملك حق الوصول إليها، ونظّمها وشاهدها من مكتبتك.</p><div class="searchbar"><input id="searchInput" placeholder="ابحث عن مسلسل أو فيديو..."><button class="primary" onclick="searchVideos()">بحث</button></div></div>
+<div class="hero"><div class="eyebrow">أهلاً بك في عالمك</div><h1>كل فيديوهاتك<br>بمكان واحد</h1><p>أضف روابط الفيديو التي تملك حق الوصول إليها، ونظّمها وشاهدها من مكتبتك.</p><div class="searchbar"><input id="searchInput" placeholder="ابحث داخل مكتبتك عن فيديو..."><button class="primary" onclick="searchVideos()">بحث</button></div></div>
 <div class="section-head"><h2>تصفّح حسب التصنيف</h2></div>
 <div class="chips" id="homeChips"><button class="chip active" onclick="categorySearch('')">الكل</button><button class="chip" onclick="categorySearch('مسلسلات عربية')">مسلسلات عربية</button><button class="chip" onclick="categorySearch('أفلام')">أفلام</button><button class="chip" onclick="categorySearch('كوميديا')">كوميديا</button><button class="chip" onclick="categorySearch('رياضة')">رياضة</button><button class="chip" onclick="categorySearch('تعليم')">تعليم</button></div>
 <div class="tiles"><button class="tile" onclick="showScreen('library')"><span class="emoji">🎬</span><strong>مكتبتي</strong><small>فيديوهاتك المحفوظة</small></button><button class="tile" onclick="showScreen('favorites')"><span class="emoji">❤️</span><strong>المفضلة</strong><small>ما تريد الرجوع إليه</small></button><button class="tile" onclick="showScreen('history')"><span class="emoji">🕘</span><strong>أكمل المشاهدة</strong><small>آخر ما شاهدته</small></button></div>
@@ -40,11 +40,17 @@ function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classL
 function validYouTube(url){try{const h=new URL(url).hostname;return h==='youtube.com'||h.endsWith('.youtube.com')||h==='youtu.be'||h.endsWith('.youtu.be')}catch(e){return false}}
 function getVideoId(url){try{const u=new URL(url);if(u.hostname==='youtu.be')return u.pathname.split('/').filter(Boolean)[0]||'';if(u.pathname==='/watch')return u.searchParams.get('v')||'';const m=u.pathname.match(/^\/(?:shorts|embed|live)\/([^/?]+)/);return m?m[1]:''}catch(e){return ''}}
 function addVideo(){const title=$('videoTitle').value.trim(),url=$('videoUrl').value.trim(),category=$('videoCategory').value;if(!title)return toast('اكتب اسم الفيديو أولاً.');if(!validYouTube(url)||!getVideoId(url))return toast('تأكد من لصق رابط فيديو YouTube صحيح.');videos.unshift({id:Date.now(),title,url,category,favorite:false,watchedAt:null,addedAt:new Date().toISOString()});persist();$('videoTitle').value='';$('videoUrl').value='';toast('تمت إضافة الفيديو إلى مكتبتك ✓');showScreen('library')}
-async function searchVideos(){const q=$('searchInput').value.trim();if(!q)return toast('اكتب ما تريد البحث عنه.');await runYouTubeSearch(q)}
-async function categorySearch(q){if(!q){showScreen('library');return}await runYouTubeSearch(q)}
-async function runYouTubeSearch(q){
- currentSearch=q;$('resultsTitle').textContent='نتائج: '+q;showScreen('searchResults');
- $('youtubeResults').innerHTML='<div class="empty">البحث المباشر غير مفعّل في هذه النسخة حالياً.<br>يمكنك إضافة رابط فيديو تملكه من زر «إضافة»، ثم تشغيله من مكتبتك عبر مشغّل YouTube الرسمي.</div>';
+function searchVideos(){const q=$('searchInput').value.trim();if(!q)return toast('اكتب كلمة البحث أولاً.');runYouTubeSearch(q)}
+function categorySearch(q){if(!q){showScreen('library');return}runYouTubeSearch(q)}
+function runYouTubeSearch(q){
+ currentSearch=q;$('resultsTitle').textContent='نتائج البحث في مكتبتك: '+q;showScreen('searchResults');
+ const term=q.toLocaleLowerCase('ar').trim();
+ const matches=videos.filter(v=>{
+  const title=String(v.title||'').toLocaleLowerCase('ar');
+  const category=String(v.category||'').toLocaleLowerCase('ar');
+  return title.includes(term)||category.includes(term)||term.includes(category)&&category.length>1;
+ });
+ $('youtubeResults').innerHTML=matches.length?matches.map(card).join(''):'<div class="empty">ما لقينا فيديوهات مطابقة داخل مكتبتك.<br>أضف رابط فيديو من زر «إضافة»، وبعدها بتقدر تبحث عنه هون.</div>';
 }
 function saveSearchResult(videoId,title){
  if(videos.some(v=>getVideoId(v.url)===videoId)){toast('الفيديو موجود مسبقاً في مكتبتك.');return}
