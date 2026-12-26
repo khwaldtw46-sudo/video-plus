@@ -265,7 +265,7 @@ function playHomeFeedVideo(index){const v=homeFeedItems[index];if(!v)return;curr
 function renderWatchedVideos(){
  const el=$('watchedVideosList');if(!el)return;
  const items=watchHistory.slice(0,12);
- el.innerHTML=items.length?items.map((x,i)=>'<article class="watched-item"><img src="https://i.ytimg.com/vi/'+encodeURIComponent(x.videoId)+'/hqdefault.jpg" alt="" loading="lazy"><div class="watched-info"><strong>'+esc(x.title||'فيديو تمت مشاهدته')+'</strong><small>'+new Date(x.watchedAt).toLocaleDateString('ar')+'</small><button onclick="playWatchedVideo('+i+')">▶ شاهد مرة أخرى</button></div></article>').join(''):'<div class="watched-empty">الفيديوهات التي تشاهدها ستظهر هنا تلقائياً.</div>';
+ el.innerHTML=items.length?items.map((x,i)=>'<article class="watched-item"><img src="'+esc(x.thumb||('https://i.ytimg.com/vi/'+encodeURIComponent(x.videoId)+'/hqdefault.jpg'))+'" alt="" loading="lazy"><div class="watched-info"><strong>'+esc(x.title||'فيديو تمت مشاهدته')+'</strong><small>'+new Date(x.watchedAt).toLocaleDateString('ar')+'</small><button onclick="playWatchedVideo('+i+')">▶ شاهد مرة أخرى</button></div></article>').join(''):'<div class="watched-empty">الفيديوهات التي تشاهدها ستظهر هنا تلقائياً.</div>';
 }
 function playWatchedVideo(index){const item=watchHistory[index];if(!item)return;currentSearch=item.query||'';searchResults=[{id:item.videoId,title:item.title,thumb:item.thumb,channel:item.channel}];playSearchItem(0);}
 function renderHistory(){
