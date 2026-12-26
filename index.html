@@ -55,7 +55,7 @@ function load(){try{const x=localStorage.getItem(KEY);videos=x?JSON.parse(x):[];
 function saveDownloadRequests(){try{localStorage.setItem(DOWNLOAD_KEY,JSON.stringify(downloadRequests))}catch(e){toast('تعذّر حفظ سجل التنزيلات.')}renderDownloads()}
 function renderDownloads(){const el=$('downloadsList');if(!el)return;el.innerHTML=downloadRequests.length?[...downloadRequests].reverse().map(d=>'<article class="card"><div class="video-row"><div class="poster">⬇</div><div class="meta"><strong>'+esc(d.title)+'</strong><small>'+new Date(d.date).toLocaleString('ar')+' · '+esc(d.status)+'</small></div></div><p class="hint">تعرض هذه القائمة حالة كل طلب. إذا ظهرت عبارة «حُفظ داخل مكتبة التطبيق»، فالملف مخزّن داخل Video Plus ويمكن تشغيله دون إنترنت على هذا الجهاز. ولنسخة خارج التطبيق اختر «حفظ في الملفات» من المشاركة.</p></article>').join(''):'<div class="empty">لا توجد طلبات تنزيل بعد. أضف رابط ملف مباشر مسموح تنزيله، ثم اضغط «تنزيل الملف».</div>'}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(videos))}catch(e){toast('تعذّر الحفظ الدائم في المتصفح الحالي.')}renderAll()}
-function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.id===id));document.querySelectorAll('.bottom-nav [data-screen]').forEach(b=>b.classList.toggle('active',b.dataset.screen===id));window.scrollTo({top:0,behavior:'smooth'});if(id==='history')renderHistory();if(id==='downloads')renderDownloads()}
+function showScreen(id,scroll=true){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.id===id));document.querySelectorAll('.bottom-nav [data-screen]').forEach(b=>b.classList.toggle('active',b.dataset.screen===id));if(scroll)window.scrollTo({top:0,behavior:'smooth'});if(id==='history')renderHistory();if(id==='downloads')renderDownloads()}
 function validYouTube(url){try{const u=new URL(url),h=u.hostname.toLowerCase();return u.protocol==='https:'&&(h==='youtube.com'||h.endsWith('.youtube.com')||h==='youtu.be'||h.endsWith('.youtu.be'))}catch(e){return false}}
 function getVideoId(url){try{const u=new URL(url);if(u.hostname==='youtu.be')return u.pathname.split('/').filter(Boolean)[0]||'';if(u.pathname==='/watch')return u.searchParams.get('v')||'';const m=u.pathname.match(/^\/(?:shorts|embed|live)\/([^/?]+)/);return m?m[1]:''}catch(e){return ''}}
 function isDirectMedia(url){try{const u=new URL(url);return u.protocol==='https:'&&/\.(mp4|webm|mov|m4v|mp3|m4a|aac|ogg)(?:$)/i.test(u.pathname)}catch(e){return false}}
@@ -75,7 +75,7 @@ function categorySearch(q){
  if(!q){showScreen('library');return}
  const map={'مسلسلات عربية':'مسلسلات','أفلام':'أفلام','كوميديا':'كوميديا','رياضة':'رياضة','تعليم':'تعليم'};
  const term=(map[q]||q).toLocaleLowerCase('ar');
- currentSearch=q;$('resultsTitle').textContent='تصنيف: '+q;showScreen('searchResults');
+ currentSearch=q;$('resultsTitle').textContent='تصنيف: '+q;showScreen('searchResults',false);
  const matches=videos.filter(v=>String(v.category||'').toLocaleLowerCase('ar').includes(term)||String(v.title||'').toLocaleLowerCase('ar').includes(term));
  $('youtubeResults').innerHTML=matches.length?matches.map(card).join(''):'<div class="empty">ما في فيديوهات محفوظة ضمن تصنيف '+esc(q)+' حالياً.<br>أضف فيديو واختر التصنيف نفسه ليظهر هون.</div>';
 }
@@ -137,7 +137,7 @@ function playSearchItem(index,fallbackId,fallbackTitle){
  const note=$('lastWatchedNote');if(note){note.style.display='block';note.textContent='آخر مشاهدة محفوظة على هذا الجهاز: '+record.title;}
  $('player').classList.add('show');
  const rel=$('relatedVideos');if(rel){const related=searchResults.filter((v,i)=>i!==index&&v.id!==item.id).slice(0,8);rel.innerHTML='<h3>حلقات ومقترحات من نفس المسلسل</h3><div class="related-list">'+related.map(v=>'<button class="related-item" onclick="playSearchResult(\''+esc(v.id)+'\',\''+esc(v.title).replaceAll("'","&#39;")+'\')"><img src="'+esc(v.thumb||('https://i.ytimg.com/vi/'+v.id+'/hqdefault.jpg'))+'" alt=""><span><strong>'+esc(v.title)+'</strong><small>'+esc(v.channel||currentPlaylistTitle||'YouTube')+'</small></span></button>').join('')+'</div>';}
- $('player').scrollIntoView({behavior:'smooth',block:'start'});
+ requestAnimationFrame(()=>{const p=$('player');if(p){const y=p.getBoundingClientRect().top+window.pageYOffset-78;window.scrollTo({top:Math.max(0,y),behavior:'smooth'});}});
 }
 function playAdjacent(direction){const next=currentSearchIndex+direction;if(next<0||next>=searchResults.length)return;playSearchItem(next);}
 function resumeLastWatched(){try{const v=JSON.parse(localStorage.getItem(LAST_WATCHED_KEY)||'null');if(!v||!v.videoId)return toast('ما في مشاهدة سابقة محفوظة بعد.');if(v.query){$('searchInput').value=v.query;runYouTubeSearch(v.query).then(()=>{const i=searchResults.findIndex(x=>x.id===v.videoId);if(i>=0)playSearchItem(i);else toast('الفيديو السابق لم يظهر ضمن نتائج البحث الحالية.');});}else playSearchItem(-1,v.videoId,v.title);}catch(e){toast('تعذّر استعادة آخر مشاهدة.')}}
