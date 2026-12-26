@@ -211,65 +211,52 @@ async function playSearchItem(index,fallbackId,fallbackTitle){
 }
 async function loadRelatedVideos(item,index,append=false){
  const box=$('relatedVideos');if(!box)return;
- const key=getApiKey();
- if(!key){box.innerHTML='<h3>فيديوهات مشابهة لك</h3><p class="hint">أضف مفتاح YouTube API من الإعدادات لعرض المقترحات.</p>';return}
+ const key=getApiKey(),cacheKey='vp_related_cache_v2_'+(item?.id||'');
+ const quotaKey='vp_youtube_search_quota_blocked_until';
+ const clean=t=>String(t||'').replace(/الحلقة\s*\d+/gi,' ').replace(/episode\s*\d+/gi,' ').replace(/[|•🔥😂🤣😍🎬]/g,' ').replace(/\s+/g,' ').trim();
+ const title=clean(item?.title),channel=clean(item?.channel||'');
  if(!append){
-  relatedSeen=new Set([item.id]);relatedNextPage='';
-  const clean=t=>String(t||'').replace(/الحلقة\s*\d+/gi,' ').replace(/episode\s*\d+/gi,' ').replace(/[|•🔥😂🤣😍🎬]/g,' ').replace(/\s+/g,' ').trim();
-  const title=clean(item.title),channel=clean(item.channel||'');
-  const candidates=[title,channel&&title?title+' '+channel:'',currentPlaylistTitle&&clean(currentPlaylistTitle),currentSearch&&currentSearch!=='مقترحة لك'?clean(currentSearch):''].filter((q,i,a)=>q&&a.indexOf(q)===i);
-  relatedQueries=candidates.length?candidates:[title||'فيديوهات عربية'];
-  relatedQueryIndex=0;relatedQuery=relatedQueries[0];
-  box.innerHTML='<h3>فيديوهات مشابهة لك</h3><div class="empty">جارٍ البحث عن فيديوهات مشابهة…</div>';
+  relatedSeen=new Set([item?.id].filter(Boolean));relatedNextPage='';
+  const candidates=[title,channel&&title?title+' '+channel:'',currentPlaylistTitle&&clean(currentPlaylistTitle),currentSearch&&currentSearch!=='مقترحة لك'?clean(currentSearch):''].filter((q,i,x)=>q&&x.indexOf(q)===i);
+  relatedQueries=candidates.length?candidates:[title||'فيديوهات عربية'];relatedQueryIndex=0;relatedQuery=relatedQueries[0];
+  box.innerHTML='<h3>فيديوهات مشابهة لك</h3><div class="empty">جارٍ تجهيز المقترحات المحفوظة…</div>';
  }
- async function request(q,page){
-  const params=new URLSearchParams({part:'snippet',type:'video',maxResults:'12',safeSearch:'moderate',order:'relevance',regionCode:'JO',relevanceLanguage:'ar',q,key});
-  if(page)params.set('pageToken',page);
-  const response=await fetch('https://www.googleapis.com/youtube/v3/search?'+params.toString());
-  const data=await response.json();
-  if(!response.ok)throw new Error(data?.error?.message||'تعذّر تحميل المقترحات');
-  return data;
- }
+ const render=(items,note)=>{
+  const rows=(items||[]).filter(v=>v?.id&&!relatedSeen.has(v.id)).slice(0,12);
+  rows.forEach(v=>relatedSeen.add(v.id));
+  if(!append)box.innerHTML='<h3>فيديوهات مشابهة لك</h3><div class="related-list"></div>';
+  const list=box.querySelector('.related-list');if(!list)return;
+  const html=rows.map(v=>'<button class="related-item" data-video-id="'+esc(v.id)+'" data-video-title="'+esc(v.title||'فيديو YouTube')+'"><img src="'+esc(v.thumb||('https://i.ytimg.com/vi/'+v.id+'/hqdefault.jpg'))+'" alt="" loading="lazy"><span><strong>'+esc(v.title||'فيديو YouTube')+'</strong><small>'+esc(v.channel||'YouTube')+' · YouTube</small></span></button>').join('');
+  if(html)list.insertAdjacentHTML('beforeend',html);
+  else if(!append&&!list.children.length)list.innerHTML='<p class="hint">لا توجد مقترحات محفوظة لهذا الفيديو بعد.</p>';
+  list.querySelectorAll('.related-item:not([data-bound])').forEach(btn=>{btn.dataset.bound='1';btn.addEventListener('click',()=>playRelatedVideo(btn.dataset.videoId,btn.dataset.videoTitle))});
+  if(note){const p=document.createElement('p');p.className='hint';p.textContent=note;box.appendChild(p)}
+ };
+ const collectSaved=()=>{
+  const out=[],seen=new Set([item?.id]);
+  const add=v=>{if(!v?.id||seen.has(v.id))return;seen.add(v.id);out.push({id:v.id,title:v.title||'فيديو YouTube',channel:v.channel||'YouTube',thumb:v.thumb||('https://i.ytimg.com/vi/'+v.id+'/hqdefault.jpg')})};
+  try{const c=JSON.parse(localStorage.getItem(cacheKey)||'null');if(Array.isArray(c?.items))c.items.forEach(add)}catch(e){}
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith('vp_search_cache_v2_')){const c=JSON.parse(localStorage.getItem(k)||'null');if(Array.isArray(c?.items))c.items.forEach(add)}}}catch(e){}
+  if(Array.isArray(homeFeedItems))homeFeedItems.forEach(add);
+  if(Array.isArray(watchHistory))watchHistory.forEach(v=>add({id:v.videoId,title:v.title,channel:v.channel,thumb:v.thumb}));
+  return out.slice(0,12);
+ };
+ if(!key){render(collectSaved(),'نعرض فيديوهات محفوظة من بحثك ومشاهداتك.');return}
+ let blockedUntil=0;try{blockedUntil=Number(localStorage.getItem(quotaKey)||0)}catch(e){}
+ if(blockedUntil>Date.now()){render(collectSaved(),'حصة بحث YouTube مستهلكة حالياً؛ هذه مقترحات محفوظة دون طلبات جديدة.');return}
+ if(!append){try{const c=JSON.parse(localStorage.getItem(cacheKey)||'null');if(Array.isArray(c?.items)&&c.items.length&&Date.now()-c.savedAt<24*60*60*1000){render(c.items,'مقترحات محفوظة لتقليل استهلاك حصة البحث.');return}}catch(e){}}
+ async function request(q,page){const p=new URLSearchParams({part:'snippet',type:'video',maxResults:'12',safeSearch:'moderate',order:'relevance',regionCode:'JO',relevanceLanguage:'ar',q,key});if(page)p.set('pageToken',page);const res=await fetch('https://www.googleapis.com/youtube/v3/search?'+p.toString());const data=await res.json();if(!res.ok){const reason=data?.error?.errors?.[0]?.reason||'';if(reason==='quotaExceeded'){try{localStorage.setItem(quotaKey,String(Date.now()+24*60*60*1000))}catch(e){}}throw new Error(data?.error?.message||'تعذّر تحميل المقترحات')}return data}
  try{
   let data,rows=[];
-  if(append){
-   data=await request(relatedQuery,relatedNextPage);
-   rows=(data.items||[]).filter(x=>x.id?.videoId&&!relatedSeen.has(x.id.videoId));
-  }else{
-   while(relatedQueryIndex<relatedQueries.length&&!rows.length){
-    data=await request(relatedQueries[relatedQueryIndex],'');
-    rows=(data.items||[]).filter(x=>x.id?.videoId&&!relatedSeen.has(x.id.videoId));
-    if(!rows.length)relatedQueryIndex++;
-   }
-   if(!data)throw new Error('لم يتم العثور على فيديوهات مشابهة حالياً.');
-  }
-  rows.forEach(x=>relatedSeen.add(x.id.videoId));
+  if(append){data=await request(relatedQuery,relatedNextPage);rows=(data.items||[]).filter(x=>x.id?.videoId&&!relatedSeen.has(x.id.videoId))}
+  else{while(relatedQueryIndex<relatedQueries.length&&!rows.length){data=await request(relatedQueries[relatedQueryIndex],'');rows=(data.items||[]).filter(x=>x.id?.videoId&&!relatedSeen.has(x.id.videoId));if(!rows.length)relatedQueryIndex++}if(!data)throw new Error('لم يتم العثور على فيديوهات مشابهة حالياً.')}
+  const mapped=rows.map(x=>({id:x.id.videoId,title:x.snippet?.title||'فيديو YouTube',channel:x.snippet?.channelTitle||'YouTube',thumb:x.snippet?.thumbnails?.high?.url||x.snippet?.thumbnails?.medium?.url||x.snippet?.thumbnails?.default?.url||('https://i.ytimg.com/vi/'+x.id.videoId+'/hqdefault.jpg')}));
   relatedNextPage=data.nextPageToken||'';
-  const html=rows.map(x=>{
-   const id=x.id.videoId,title=x.snippet?.title||'فيديو YouTube',channel=x.snippet?.channelTitle||'YouTube';
-   const thumbs=x.snippet?.thumbnails||{};
-   const thumb=thumbs.high?.url||thumbs.medium?.url||thumbs.default?.url||('https://i.ytimg.com/vi/'+id+'/hqdefault.jpg');
-   return '<button class="related-item" data-video-id="'+esc(id)+'" data-video-title="'+esc(title)+'"><img src="'+esc(thumb)+'" alt="" loading="lazy"><span><strong>'+esc(title)+'</strong><small>'+esc(channel)+' · YouTube</small></span></button>';
-  }).join('');
-  if(!append)box.innerHTML='<h3>فيديوهات مشابهة لك</h3><div class="related-list"></div>';
-  const list=box.querySelector('.related-list');
-  if(list){
-   if(html)list.insertAdjacentHTML('beforeend',html);
-   else if(!append)list.innerHTML='<p class="hint">ما لقينا نتائج مشابهة حالياً. جرّب فيديو آخر.</p>';
-   list.querySelectorAll('.related-item:not([data-bound])').forEach(button=>{
-    button.dataset.bound='1';
-    button.addEventListener('click',()=>playRelatedVideo(button.dataset.videoId,button.dataset.videoTitle));
-   });
-  }
+  if(!append){try{localStorage.setItem(cacheKey,JSON.stringify({savedAt:Date.now(),items:mapped}))}catch(e){}}
+  render(mapped);
   const old=box.querySelector('.related-more');if(old)old.remove();
-  if(relatedNextPage){
-   const more=document.createElement('button');more.className='secondary related-more';
-   more.textContent='عرض المزيد من الفيديوهات ↓';
-   more.onclick=()=>loadRelatedVideos(item,index,true);box.appendChild(more);
-  }
- }catch(error){
-  if(!append)box.innerHTML='<h3>فيديوهات مشابهة لك</h3><p class="hint">تعذّر تحميل المقترحات: '+esc(error.message||'خطأ غير معروف')+'</p><button class="secondary" onclick="loadRelatedVideos(window.currentWatchItem,currentSearchIndex)">إعادة المحاولة</button>';
- }
+  if(relatedNextPage){const more=document.createElement('button');more.className='secondary related-more';more.textContent='عرض المزيد من الفيديوهات ↓';more.onclick=()=>loadRelatedVideos(item,index,true);box.appendChild(more)}
+ }catch(error){render(collectSaved(),(String(error.message||'').includes('quota')||String(error.message||'').includes('Quota')?'حصة بحث YouTube اليومية مستهلكة. نعرض المتاح من الفيديوهات المحفوظة.':'تعذّر تحديث المقترحات؛ نعرض الفيديوهات المحفوظة إن وجدت.'))}
 }
 function playRelatedVideo(id,title){currentSearch=relatedQuery;searchResults=[{id,title,thumb:'https://i.ytimg.com/vi/'+id+'/hqdefault.jpg'}];playSearchItem(0);}
 function playAdjacent(direction){const next=currentSearchIndex+direction;if(next<0||next>=searchResults.length)return;playSearchItem(next);}
