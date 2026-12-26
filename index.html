@@ -76,7 +76,7 @@ main{max-width:760px;margin:auto;padding:16px 14px 25px}.screen{display:none}.sc
 <nav class="bottom-nav"><button class="active" data-screen="home" onclick="showScreen('home')"><b>⌂</b>الرئيسية</button><button data-screen="history" onclick="showScreen('history')"><b>◷</b>السجل</button><button data-screen="downloads" onclick="showScreen('downloads')"><b>⬇</b>التنزيلات</button><button data-screen="account" onclick="showScreen('account')"><b>☻</b>حسابي</button><button data-screen="settings" onclick="showScreen('settings')"><b>⚙</b>إعدادات</button></nav>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script>
-const KEY='vp_library_v2',DOWNLOAD_KEY='vp_download_requests_v1',LAST_WATCHED_KEY='vp_last_watched_v1',WATCH_HISTORY_KEY='vp_watch_history_v1',CONTINUE_KEY='vp_continue_watching_v1';let continueWatching=[],watchHistory=[],videos=[],downloadRequests=[],currentSearch='',searchResults=[],currentSearchIndex=-1,currentPlaylistId='',currentPlaylistTitle='',currentPlaylistNextPage='',relatedNextPage='',relatedSeen=new Set(),relatedQuery='';
+const KEY='vp_library_v2',DOWNLOAD_KEY='vp_download_requests_v1',LAST_WATCHED_KEY='vp_last_watched_v1',WATCH_HISTORY_KEY='vp_watch_history_v1',CONTINUE_KEY='vp_continue_watching_v1';let continueWatching=[],watchHistory=[],videos=[],downloadRequests=[],currentSearch='',searchResults=[],currentSearchIndex=-1,currentPlaylistId='',currentPlaylistTitle='',currentPlaylistNextPage='',relatedNextPage='',relatedSeen=new Set(),relatedQuery='',relatedQueries=[],relatedQueryIndex=0;
 const $=id=>document.getElementById(id);
 function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(window.__toastTimer);window.__toastTimer=setTimeout(()=>t.classList.remove('show'),3000)}
 function load(){try{const x=localStorage.getItem(KEY);videos=x?JSON.parse(x):[];if(!Array.isArray(videos))videos=[];const d=localStorage.getItem(DOWNLOAD_KEY);downloadRequests=d?JSON.parse(d):[];if(!Array.isArray(downloadRequests))downloadRequests=[];const h=localStorage.getItem(WATCH_HISTORY_KEY);watchHistory=h?JSON.parse(h):[];if(!Array.isArray(watchHistory))watchHistory=[];const c=localStorage.getItem(CONTINUE_KEY);continueWatching=c?JSON.parse(c):[];if(!Array.isArray(continueWatching))continueWatching=[]}catch(e){videos=[];downloadRequests=[];watchHistory=[];continueWatching=[]}}
@@ -172,15 +172,37 @@ async function playSearchItem(index,fallbackId,fallbackTitle){
 }
 async function loadRelatedVideos(item,index,append=false){
  const box=$('relatedVideos');if(!box)return;
- const key=getApiKey();if(!key){box.innerHTML='<h3>حلقات ومقترحات من نفس المسلسل</h3><p class="hint">أضف مفتاح YouTube API من الإعدادات لتحميل اقتراحات إضافية.</p>';return}
- if(!append){relatedSeen=new Set([item.id]);relatedNextPage='';relatedQuery=(currentSearch&&currentSearch!=='مقترحة لك'?(currentPlaylistTitle||currentSearch):(currentPlaylistTitle||item.title||'')).replace(/الحلقة\s*\d+/gi,'').trim();box.innerHTML='<h3>حلقات ومقترحات من نفس المسلسل</h3><div class="empty">جارٍ تحميل فيديوهات مشابهة…</div>';}
- const url='https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=12&safeSearch=none&q='+encodeURIComponent(relatedQuery)+'&key='+encodeURIComponent(key)+(append&&relatedNextPage?'&pageToken='+encodeURIComponent(relatedNextPage):'');
- try{const r=await fetch(url);const d=await r.json();if(!r.ok)throw new Error(d?.error?.message||'تعذّر تحميل المقترحات');
- const rows=(d.items||[]).filter(x=>x.id?.videoId&&!relatedSeen.has(x.id.videoId));rows.forEach(x=>relatedSeen.add(x.id.videoId));relatedNextPage=d.nextPageToken||'';
- const html=rows.map(x=>{const id=x.id.videoId,title=x.snippet?.title||'فيديو YouTube',channel=x.snippet?.channelTitle||'YouTube',thumb=x.snippet?.thumbnails?.high?.url||x.snippet?.thumbnails?.medium?.url||('https://i.ytimg.com/vi/'+id+'/hqdefault.jpg');return '<button class="related-item" onclick="playRelatedVideo(\''+esc(id)+'\',\''+esc(title).replaceAll("'","&#39;")+'\')"><img src="'+esc(thumb)+'" alt="" loading="lazy"><span><strong>'+esc(title)+'</strong><small>'+esc(channel)+' · YouTube</small></span></button>'}).join('');
- if(!append)box.innerHTML='<h3>حلقات ومقترحات من نفس المسلسل</h3><div class="related-list"></div>';
- const list=box.querySelector('.related-list');if(list)list.insertAdjacentHTML('beforeend',html||(!append?'<p class="hint">لا توجد اقتراحات حالياً.</p>':''));
- const old=box.querySelector('.related-more');if(old)old.remove();if(relatedNextPage){const more=document.createElement('button');more.className='secondary related-more';more.textContent='عرض المزيد من الفيديوهات ↓';more.onclick=()=>loadRelatedVideos(item,index,true);box.appendChild(more)}
+ const key=getApiKey();
+ if(!key){box.innerHTML='<h3>حلقات ومقترحات من نفس المسلسل</h3><p class="hint">أضف مفتاح YouTube API من الإعدادات لتحميل اقتراحات إضافية.</p>';return}
+ if(!append){
+  relatedSeen=new Set([item.id]);relatedNextPage='';
+  const clean=t=>String(t||'').replace(/الحلقة\\s*\\d+/gi,' ').replace(/episode\\s*\\d+/gi,' ').replace(/\\s+/g,' ').trim();
+  const candidates=[clean(currentPlaylistTitle),clean(currentSearch),clean(item.title)].filter((q,i,a)=>q&&a.indexOf(q)===i);
+  relatedQueries=candidates.length?candidates:[clean(item.title)||'مسلسلات عربية'];
+  relatedQuery=relatedQueries[0];relatedQueryIndex=0;
+  box.innerHTML='<h3>حلقات ومقترحات من نفس المسلسل</h3><div class="empty">جارٍ تحميل فيديوهات مشابهة…</div>';
+ }
+ async function request(q,page){
+  const url='https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=12&safeSearch=none&q='+encodeURIComponent(q)+'&key='+encodeURIComponent(key)+(page?'&pageToken='+encodeURIComponent(page):'');
+  const r=await fetch(url);const d=await r.json();if(!r.ok)throw new Error(d?.error?.message||'تعذّر تحميل المقترحات');return d;
+ }
+ try{
+  let d=await request(relatedQuery,append?relatedNextPage:'');
+  let rows=(d.items||[]).filter(x=>x.id?.videoId&&!relatedSeen.has(x.id.videoId));
+  while(!append&&!rows.length&&relatedQueryIndex<(relatedQueries.length-1)){
+   relatedQuery=relatedQueries[++relatedQueryIndex];d=await request(relatedQuery,'');
+   rows=(d.items||[]).filter(x=>x.id?.videoId&&!relatedSeen.has(x.id.videoId));
+  }
+  rows.forEach(x=>relatedSeen.add(x.id.videoId));relatedNextPage=d.nextPageToken||'';
+  const html=rows.map(x=>{
+   const id=x.id.videoId,title=x.snippet?.title||'فيديو YouTube',channel=x.snippet?.channelTitle||'YouTube';
+   const thumb=x.snippet?.thumbnails?.high?.url||x.snippet?.thumbnails?.medium?.url||('https://i.ytimg.com/vi/'+id+'/hqdefault.jpg');
+   return '<button class="related-item" data-video-id="'+esc(id)+'" data-video-title="'+esc(title)+'"><img src="'+esc(thumb)+'" alt="" loading="lazy"><span><strong>'+esc(title)+'</strong><small>'+esc(channel)+' · YouTube</small></span></button>';
+  }).join('');
+  if(!append)box.innerHTML='<h3>حلقات ومقترحات من نفس المسلسل</h3><div class="related-list"></div>';
+  const list=box.querySelector('.related-list');if(list){list.insertAdjacentHTML('beforeend',html||(!append?'<p class="hint">لم نعثر على مقترحات مطابقة. جرّب البحث باسم المسلسل.</p>':''));list.querySelectorAll('.related-item:not([data-bound])').forEach(btn=>{btn.dataset.bound='1';btn.addEventListener('click',()=>playRelatedVideo(btn.dataset.videoId,btn.dataset.videoTitle))})}
+  const old=box.querySelector('.related-more');if(old)old.remove();
+  if(relatedNextPage){const more=document.createElement('button');more.className='secondary related-more';more.textContent='عرض المزيد من الفيديوهات ↓';more.onclick=()=>loadRelatedVideos(item,index,true);box.appendChild(more)}
  }catch(e){if(!append)box.innerHTML='<h3>حلقات ومقترحات من نفس المسلسل</h3><p class="hint">تعذّر تحميل الاقتراحات حالياً. '+esc(e.message)+'</p>'}
 }
 function playRelatedVideo(id,title){currentSearch=relatedQuery;searchResults=[{id,title,thumb:'https://i.ytimg.com/vi/'+id+'/hqdefault.jpg'}];playSearchItem(0);}
