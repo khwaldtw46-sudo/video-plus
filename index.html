@@ -138,35 +138,29 @@ function categorySearch(q){
  $('youtubeResults').innerHTML=matches.length?matches.map(card).join(''):'<div class="empty">ما في فيديوهات محفوظة ضمن تصنيف '+esc(q)+' حالياً.<br>أضف فيديو واختر التصنيف نفسه ليظهر هون.</div>';
 }
 async function runYouTubeSearch(q){
- const key=getApiKey();if(!key){showScreen('home');toast('أضف مفتاح YouTube API من الإعدادات أولاً.');$('youtubeApiKey')?.focus();return}
+ const key=getApiKey();if(!key){showScreen('home');toast('أضف مفتاح YouTube API من الإعدادات أولاً.');return}
  q=String(q||'').trim();if(!q){toast('اكتب اسم مسلسل أو حلقة للبحث.');return}
  currentSearch=q;searchResults=[];currentPlaylistId='';currentPlaylistNextPage='';
- $('resultsTitle').textContent='نتائج البحث: '+q;showScreen('searchResults');$('youtubeResults').innerHTML='<div class="empty">جارٍ البحث في YouTube…</div>';
- async function ytSearch(type){
-  const params=new URLSearchParams({part:'snippet',type,maxResults:'20',safeSearch:'moderate',q,key});
-  if(type==='video'){params.set('order','relevance');params.set('regionCode','JO');params.set('relevanceLanguage','ar')}
-  const response=await fetch('https://www.googleapis.com/youtube/v3/search?'+params.toString()),data=await response.json();
-  if(!response.ok){const reason=data?.error?.errors?.[0]?.reason||'';let msg=data?.error?.message||'تعذّر البحث في YouTube.';if(reason==='quotaExceeded')msg='انتهت حصة البحث اليومية لمفتاح API. جرّب بعد تجدد الحصة.';if(reason==='keyInvalid')msg='مفتاح API غير صحيح. راجع المفتاح في Google Cloud.';throw new Error(msg)}
-  return data.items||[];
- }
+ $('resultsTitle').textContent='نتائج البحث: '+q;showScreen('searchResults');
+ const cacheKey='vp_search_cache_v2_'+q.toLocaleLowerCase();
  try{
-  const playlists=(await ytSearch('playlist')).filter(x=>x.id?.playlistId);
-  if(playlists.length){
-   const ids=playlists.map(x=>x.id.playlistId).join(',');
-   const dr=await fetch('https://www.googleapis.com/youtube/v3/playlists?part=snippet,contentDetails&id='+encodeURIComponent(ids)+'&key='+encodeURIComponent(key)),dd=await dr.json();
-   if(!dr.ok)throw new Error(dd?.error?.message||'تعذّر تحميل قوائم التشغيل.');
-   const byId=new Map((dd.items||[]).map(x=>[x.id,x]));
-   const lists=playlists.map(x=>{const id=x.id.playlistId,d=byId.get(id),sn=d?.snippet||x.snippet||{},t=sn.thumbnails||{};return{id,title:sn.title||'قائمة تشغيل',channel:sn.channelTitle||'YouTube',count:d?.contentDetails?.itemCount||0,thumb:t.high?.url||t.medium?.url||t.default?.url||''}});
-   $('youtubeResults').innerHTML='<div class="hint">قوائم التشغيل المرتبطة ببحثك.</div>'+lists.map(p=>'<article class="card"><div class="video-row"><img class="poster" style="object-fit:cover" src="'+esc(p.thumb)+'" alt=""><div class="meta"><strong>'+esc(p.title)+'</strong><small>'+esc(p.channel)+' · '+p.count+' فيديو</small></div></div><div class="actions"><button class="primary playlist-open" data-id="'+esc(p.id)+'" data-title="'+esc(p.title)+'">عرض الحلقات ▶</button></div></article>').join('');
-   $('youtubeResults').querySelectorAll('.playlist-open').forEach(b=>b.addEventListener('click',()=>openYouTubePlaylist(b.dataset.id,b.dataset.title)));
-   return;
+  const cached=JSON.parse(localStorage.getItem(cacheKey)||'null');
+  if(cached&&Date.now()-cached.savedAt<12*60*60*1000&&Array.isArray(cached.items)){
+   searchResults=cached.items;$('youtubeResults').innerHTML='<div class="hint">نتائج محفوظة لتقليل استهلاك حصة البحث.</div>'+searchResults.map((v,i)=>'<article class="card"><div class="video-row"><img class="poster" style="object-fit:cover" src="'+esc(v.thumb)+'" alt="" loading="lazy"><div class="meta"><strong>'+esc(v.title)+'</strong><small>'+esc(v.channel)+' · YouTube</small></div></div><div class="actions"><button class="primary video-open" data-index="'+i+'">▶ تشغيل الفيديو</button></div></article>').join('');
+   $('youtubeResults').querySelectorAll('.video-open').forEach(btn=>btn.addEventListener('click',()=>playSearchItem(Number(btn.dataset.index))));return;
   }
-  const videos=(await ytSearch('video')).filter(x=>x.id?.videoId);
-  if(!videos.length){$('youtubeResults').innerHTML='<div class="empty">لم تظهر نتائج. جرّب كتابة اسم المسلسل أو اسم أحد الممثلين.</div>';return}
-  searchResults=videos.map(x=>({id:x.id.videoId,title:x.snippet?.title||'فيديو YouTube',channel:x.snippet?.channelTitle||'YouTube',thumb:x.snippet?.thumbnails?.high?.url||x.snippet?.thumbnails?.medium?.url||x.snippet?.thumbnails?.default?.url||('https://i.ytimg.com/vi/'+x.id.videoId+'/hqdefault.jpg')}));
+ }catch(e){}
+ $('youtubeResults').innerHTML='<div class="empty">جارٍ البحث في YouTube…</div>';
+ try{
+  const params=new URLSearchParams({part:'snippet',type:'video',maxResults:'20',safeSearch:'moderate',q,key,order:'relevance',regionCode:'JO',relevanceLanguage:'ar'});
+  const response=await fetch('https://www.googleapis.com/youtube/v3/search?'+params.toString()),data=await response.json();
+  if(!response.ok){const reason=data?.error?.errors?.[0]?.reason||'';let msg=data?.error?.message||'تعذّر البحث في YouTube.';if(reason==='quotaExceeded')msg='وصلنا للحد اليومي لبحث YouTube. احتفظنا بالنتائج السابقة، ويمكنك المحاولة بعد تجدد الحصة.';if(reason==='keyInvalid')msg='مفتاح API غير صحيح. راجع المفتاح في Google Cloud.';throw new Error(msg)}
+  searchResults=(data.items||[]).filter(x=>x.id?.videoId).map(x=>({id:x.id.videoId,title:x.snippet?.title||'فيديو YouTube',channel:x.snippet?.channelTitle||'YouTube',thumb:x.snippet?.thumbnails?.high?.url||x.snippet?.thumbnails?.medium?.url||x.snippet?.thumbnails?.default?.url||('https://i.ytimg.com/vi/'+x.id.videoId+'/hqdefault.jpg')}));
+  try{localStorage.setItem(cacheKey,JSON.stringify({savedAt:Date.now(),items:searchResults}))}catch(e){}
+  if(!searchResults.length){$('youtubeResults').innerHTML='<div class="empty">لم تظهر نتائج. جرّب كتابة اسم المسلسل أو اسم أحد الممثلين.</div>';return}
   $('youtubeResults').innerHTML='<div class="hint">نتائج فيديوهات YouTube المرتبطة ببحثك.</div>'+searchResults.map((v,i)=>'<article class="card"><div class="video-row"><img class="poster" style="object-fit:cover" src="'+esc(v.thumb)+'" alt="" loading="lazy"><div class="meta"><strong>'+esc(v.title)+'</strong><small>'+esc(v.channel)+' · YouTube</small></div></div><div class="actions"><button class="primary video-open" data-index="'+i+'">▶ تشغيل الفيديو</button></div></article>').join('');
-  $('youtubeResults').querySelectorAll('.video-open').forEach(b=>b.addEventListener('click',()=>playSearchItem(Number(b.dataset.index))));
- }catch(e){$('youtubeResults').innerHTML='<div class="empty">'+esc(e.message||'حدث خطأ أثناء البحث.')+'<br>تأكد من تفعيل YouTube Data API v3 وصحة المفتاح وقيوده.</div>'}
+  $('youtubeResults').querySelectorAll('.video-open').forEach(btn=>btn.addEventListener('click',()=>playSearchItem(Number(btn.dataset.index))));
+ }catch(e){$('youtubeResults').innerHTML='<div class="empty">'+esc(e.message||'حدث خطأ أثناء البحث.')+'</div>'}
 }
 async function openYouTubePlaylist(playlistId,title,pageToken='',resumeIndex=null){
  const key=getApiKey();if(!key)return toast('أضف مفتاح YouTube API أولاً.');
@@ -305,7 +299,17 @@ function listHtml(arr,empty){return arr.length?arr.map(card).join(''):'<div clas
 let homeFeedItems=[],homeFeedLoaded=false,homeFeedLoading=false,homeFeedPageToken='',homeFeedTopic='',homeFeedTopicIndex=-1;
 async function loadHomeFeed(force=false){
  const box=$('homeVideoFeed');if(!box||homeFeedLoading)return;
- const key=getApiKey();if(!key){box.innerHTML='<div class="empty">أضف مفتاح YouTube API من الإعدادات لتظهر الفيديوهات المقترحة.</div>';return}
+ const key=getApiKey();if(!key){box.innerHTML='<div class="empty">أضف مفتاح YouTube API لتظهر الفيديوهات المقترحة.</div>';return}
+ const FEED_CACHE_KEY='vp_home_feed_cache_v2';
+ try{
+  const cached=JSON.parse(localStorage.getItem(FEED_CACHE_KEY)||'null');
+  if(!force&&cached&&Array.isArray(cached.items)&&cached.items.length){
+   homeFeedItems=cached.items;homeFeedPageToken='';homeFeedLoaded=true;homeFeedTopic=cached.topic||'';renderHomeFeed();return;
+  }
+  if(force&&cached&&Date.now()-cached.savedAt<6*60*60*1000){
+   homeFeedItems=cached.items||[];homeFeedPageToken='';homeFeedLoaded=true;renderHomeFeed();toast('المقترحات محدثة بالفعل. حدّثها بعد 6 ساعات لتوفير حصة البحث.');return;
+  }
+ }catch(e){}
  if(homeFeedLoaded&&!force&&!homeFeedPageToken)return;
  if(force){homeFeedItems=[];homeFeedPageToken='';homeFeedLoaded=false;homeFeedTopic='';box.innerHTML=''}
  homeFeedLoading=true;const btn=$('refreshHomeFeed');if(btn)btn.disabled=true;
@@ -314,20 +318,17 @@ async function loadHomeFeed(force=false){
  try{
   if(!homeFeedTopic)homeFeedTopic=topics[Math.floor(Math.random()*topics.length)];
   let endpoint='https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=12&order=relevance&regionCode=JO&relevanceLanguage=ar&safeSearch=moderate&q='+encodeURIComponent(homeFeedTopic)+'&key='+encodeURIComponent(key);
-  if(homeFeedPageToken)endpoint+='&pageToken='+encodeURIComponent(homeFeedPageToken);
   const response=await fetch(endpoint);const data=await response.json();
-  if(!response.ok)throw new Error(data?.error?.message||'تعذّر تحميل المقترحات.');
-  const raw=(data.items||[]).filter(x=>x.id?.videoId);homeFeedPageToken=data.nextPageToken||'';
-  if(!raw.length){loader.textContent='وصلنا لنهاية المقترحات المتاحة حالياً.';return}
-  const ids=raw.map(x=>x.id.videoId).join(',');
-  const detailResponse=await fetch('https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id='+encodeURIComponent(ids)+'&key='+encodeURIComponent(key));
-  const detailData=await detailResponse.json();if(!detailResponse.ok)throw new Error(detailData?.error?.message||'تعذّر تحميل تفاصيل الفيديوهات.');
-  const details=new Map((detailData.items||[]).map(x=>[x.id,x]));
-  const fresh=raw.map(x=>{const id=x.id.videoId,d=details.get(id),sn=d?.snippet||x.snippet||{},thumbs=sn.thumbnails||x.snippet?.thumbnails||{};return {id,title:sn.title||'فيديو YouTube',channel:sn.channelTitle||'YouTube',thumb:thumbs.maxres?.url||thumbs.high?.url||thumbs.medium?.url||thumbs.default?.url||'',views:d?.statistics?.viewCount||'',published:sn.publishedAt||''}});
-  const seen=new Set(homeFeedItems.map(v=>v.id));homeFeedItems.push(...fresh.filter(v=>!seen.has(v.id)));
-  homeFeedLoaded=true;renderHomeFeed();
-  const tail=document.createElement('div');tail.className='feed-loader';tail.id='feedEndMessage';tail.textContent=homeFeedPageToken?'مرّر للأسفل لمشاهدة المزيد':'سيتم اقتراح تصنيفات جديدة عند متابعة التمرير.';box.appendChild(tail);
- }catch(e){loader.textContent=esc(e.message||'حدث خطأ أثناء تحميل الفيديوهات.');}
+  if(!response.ok){const reason=data?.error?.errors?.[0]?.reason||'';if(reason==='quotaExceeded')throw new Error('انتهت حصة البحث اليومية. ستظهر آخر مقترحات محفوظة عند توفرها.');throw new Error(data?.error?.message||'تعذّر تحميل المقترحات.')}
+  const raw=(data.items||[]).filter(x=>x.id?.videoId);
+  if(!raw.length){loader.textContent='لا توجد مقترحات جديدة حالياً.';return}
+  const fresh=raw.map(x=>({id:x.id.videoId,title:x.snippet?.title||'فيديو YouTube',channel:x.snippet?.channelTitle||'YouTube',thumb:x.snippet?.thumbnails?.high?.url||x.snippet?.thumbnails?.medium?.url||x.snippet?.thumbnails?.default?.url||('https://i.ytimg.com/vi/'+x.id.videoId+'/hqdefault.jpg'),views:'',published:x.snippet?.publishedAt||''}));
+  homeFeedItems=fresh;homeFeedPageToken='';homeFeedLoaded=true;
+  try{localStorage.setItem('vp_home_feed_cache_v2',JSON.stringify({savedAt:Date.now(),topic:homeFeedTopic,items:homeFeedItems}))}catch(e){}
+  renderHomeFeed();
+ }catch(e){
+  try{const cached=JSON.parse(localStorage.getItem('vp_home_feed_cache_v2')||'null');if(cached?.items?.length){homeFeedItems=cached.items;homeFeedLoaded=true;renderHomeFeed();toast('تعذّر التحديث؛ عرضنا المقترحات المحفوظة.')}else loader.textContent=esc(e.message||'حدث خطأ أثناء تحميل الفيديوهات.')}catch(err){loader.textContent=esc(e.message||'حدث خطأ أثناء تحميل الفيديوهات.')}
+ }
  finally{homeFeedLoading=false;if(btn)btn.disabled=false}
 }
 function renderHomeFeed(){
