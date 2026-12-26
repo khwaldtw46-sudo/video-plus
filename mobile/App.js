@@ -36,11 +36,10 @@ export default function App() {
 
   const handleNavigation = (request) => {
     const url = request.url || "";
-    if (url.startsWith(HOME) || url.startsWith("https://www.youtube.com/") ||
-        url.startsWith("https://youtube.com/") || url.startsWith("https://www.youtube-nocookie.com/")) {
-      return true;
-    }
-    if (url.startsWith("https://") || url.startsWith("mailto:")) {
+    // Keep secure web destinations inside the app's native WebView.
+    // This is the in-app browser layer; websites retain their own playback and login rules.
+    if (url.startsWith("https://") || url.startsWith("about:blank")) return true;
+    if (url.startsWith("mailto:") || url.startsWith("tel:")) {
       Linking.openURL(url).catch(() => {});
     }
     return false;
@@ -65,6 +64,9 @@ export default function App() {
           allowsInlineMediaPlayback
           mediaPlaybackRequiresUserAction={false}
           setSupportMultipleWindows={false}
+          allowsBackForwardNavigationGestures
+          sharedCookiesEnabled
+          thirdPartyCookiesEnabled
           originWhitelist={["https://*"]}
           style={styles.web}
         />
