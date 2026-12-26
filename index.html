@@ -112,7 +112,21 @@ const KEY='vp_library_v2',DOWNLOAD_KEY='vp_download_requests_v1',LAST_WATCHED_KE
 const $=id=>document.getElementById(id);
 const VP_BROWSER_HISTORY_KEY='vp_browser_history_v1';
 function browserGo(){const el=$('browserAddress');const raw=(el?.value||'').trim();if(!raw)return toast('اكتب اسم موقع أو كلمة للبحث.');let url='';if(raw.startsWith('https://')){url=raw}else if(raw.startsWith('http://')){return toast('استخدم رابط HTTPS آمن.')}else if(raw.includes('.')&&!raw.includes(' ')){url='https://'+raw}else{url='https://www.google.com/search?q='+encodeURIComponent(raw)}saveBrowserVisit(url,raw);window.location.href=url;}
-function openVideoSource(name){const urls={youtube:'https://m.youtube.com/',tiktok:'https://www.tiktok.com/',twitch:'https://www.twitch.tv/',rumble:'https://rumble.com/'};const url=urls[name];if(!url)return;saveBrowserVisit(url,name);window.location.href=url;}
+function openVideoSource(name){
+ if(name==='youtube'){
+  showScreen('searchResults');
+  const title=$('resultsTitle');if(title)title.textContent='YouTube · بحث داخل VIDEO PLUS';
+  const results=$('youtubeResults');if(results)results.innerHTML='<div class="browser-search" style="margin:12px 0 18px"><span>⌕</span><input id="searchInput" type="search" placeholder="ابحث عن مسلسل أو فيديو على YouTube" onkeydown="if(event.key===\'Enter\')searchVideos()"><button onclick="searchVideos()" aria-label="بحث">⌕</button></div><div class="empty">ابحث هنا، وستُفتح الفيديوهات المتاحة للتضمين داخل مشغّل VIDEO PLUS.</div>';
+  const input=$('searchInput');if(input)input.focus();
+  saveBrowserVisit('https://www.youtube.com/','YouTube · بحث داخل التطبيق');
+  return;
+ }
+ const urls={tiktok:'https://www.tiktok.com/',twitch:'https://www.twitch.tv/',rumble:'https://rumble.com/'};
+ const url=urls[name];if(!url)return;
+ saveBrowserVisit(url,name);
+ toast('هذا الموقع قد يفتح خارج التطبيق حسب قيود iOS والمنصة.');
+ window.location.href=url;
+}
 function saveBrowserVisit(url,title){try{const a=JSON.parse(localStorage.getItem(VP_BROWSER_HISTORY_KEY)||'[]');a.unshift({url,title,date:Date.now()});localStorage.setItem(VP_BROWSER_HISTORY_KEY,JSON.stringify(a.slice(0,60)))}catch(e){}}
 function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(window.__toastTimer);window.__toastTimer=setTimeout(()=>t.classList.remove('show'),3000)}
 function load(){try{const x=localStorage.getItem(KEY);videos=x?JSON.parse(x):[];if(!Array.isArray(videos))videos=[];const d=localStorage.getItem(DOWNLOAD_KEY);downloadRequests=d?JSON.parse(d):[];if(!Array.isArray(downloadRequests))downloadRequests=[];const h=localStorage.getItem(WATCH_HISTORY_KEY);watchHistory=h?JSON.parse(h):[];if(!Array.isArray(watchHistory))watchHistory=[];const c=localStorage.getItem(CONTINUE_KEY);continueWatching=c?JSON.parse(c):[];if(!Array.isArray(continueWatching))continueWatching=[]}catch(e){videos=[];downloadRequests=[];watchHistory=[];continueWatching=[]}}
