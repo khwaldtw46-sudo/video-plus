@@ -32,7 +32,7 @@ main{max-width:760px;margin:auto;padding:16px 14px 25px}.screen{display:none}.sc
 <nav class="bottom-nav"><button class="active" data-screen="home" onclick="showScreen('home')"><b>⌂</b>الرئيسية</button><button data-screen="library" onclick="showScreen('library')"><b>▣</b>مكتبتي</button><button data-screen="add" onclick="showScreen('add')"><b>＋</b>إضافة</button><button data-screen="favorites" onclick="showScreen('favorites')"><b>♡</b>المفضلة</button><button data-screen="downloads" onclick="showScreen('downloads')"><b>⬇</b>التنزيلات</button><button data-screen="account" onclick="showScreen('account')"><b>☻</b>حسابي</button></nav>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script>
-const KEY='vp_library_v2',DOWNLOAD_KEY='vp_download_requests_v1',LAST_WATCHED_KEY='vp_last_watched_v1';let videos=[],downloadRequests=[],currentSearch='',searchResults=[],currentSearchIndex=-1;
+const KEY='vp_library_v2',DOWNLOAD_KEY='vp_download_requests_v1',LAST_WATCHED_KEY='vp_last_watched_v1';let videos=[],downloadRequests=[],currentSearch='',searchResults=[],currentSearchIndex=-1,currentPlaylistId='',currentPlaylistTitle='',currentPlaylistNextPage='';
 const $=id=>document.getElementById(id);
 function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(window.__toastTimer);window.__toastTimer=setTimeout(()=>t.classList.remove('show'),3000)}
 function load(){try{const x=localStorage.getItem(KEY);videos=x?JSON.parse(x):[];if(!Array.isArray(videos))videos=[];const d=localStorage.getItem(DOWNLOAD_KEY);downloadRequests=d?JSON.parse(d):[];if(!Array.isArray(downloadRequests))downloadRequests=[]}catch(e){videos=[];downloadRequests=[]}}
@@ -65,16 +65,37 @@ function categorySearch(q){
 }
 async function runYouTubeSearch(q){
  const key=getApiKey();if(!key){showScreen('home');toast('أضف مفتاح YouTube API من إعدادات البحث أسفل مربع البحث أولاً.');$('youtubeApiKey')?.focus();return}
- currentSearch=q;$('resultsTitle').textContent='نتائج YouTube: '+q;showScreen('searchResults');$('youtubeResults').innerHTML='<div class="empty">جارٍ البحث في YouTube…</div>';
+ currentSearch=q;searchResults=[];currentPlaylistId='';currentPlaylistNextPage='';$('resultsTitle').textContent='قوائم تشغيل YouTube: '+q;showScreen('searchResults');$('youtubeResults').innerHTML='<div class="empty">جارٍ البحث عن قوائم تشغيل المسلسل…</div>';
  try{
-  const endpoint='https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=20&safeSearch=none&q='+encodeURIComponent(q)+'&key='+encodeURIComponent(key);
+  const endpoint='https://www.googleapis.com/youtube/v3/search?part=snippet&type=playlist&maxResults=20&safeSearch=none&q='+encodeURIComponent(q)+'&key='+encodeURIComponent(key);
   const response=await fetch(endpoint);const data=await response.json();
   if(!response.ok){const reason=data?.error?.errors?.[0]?.reason||'';let msg=data?.error?.message||'تعذّر البحث في YouTube.';if(reason==='quotaExceeded')msg='انتهت حصة البحث اليومية لمفتاح API. جرّب بعد تجدد الحصة.';if(reason==='keyInvalid')msg='مفتاح API غير صحيح. راجع المفتاح في إعدادات Google Cloud.';throw new Error(msg)}
-  const items=(data.items||[]).filter(x=>x.id&&x.id.videoId);
-  if(!items.length){searchResults=[];$('youtubeResults').innerHTML='<div class="empty">لم تظهر نتائج. جرّب كتابة اسم المسلسل أو الحلقة بطريقة أخرى.</div>';return}
-  searchResults=items.map(item=>({id:item.id.videoId,title:(item.snippet||{}).title||'فيديو YouTube',channel:(item.snippet||{}).channelTitle||'YouTube',thumb:((item.snippet||{}).thumbnails||{}).medium?.url||((item.snippet||{}).thumbnails||{}).default?.url||''}));
-  $('youtubeResults').innerHTML=searchResults.map((item,i)=>'<article class="card"><div class="video-row"><img class="poster" style="object-fit:cover" src="'+esc(item.thumb)+'" alt=""><div class="meta"><strong>'+esc(item.title)+'</strong><small>'+esc(item.channel)+'</small></div></div><div class="actions"><button class="primary" onclick="playSearchResultAt('+i+')">▶ مشاهدة</button><button class="secondary" onclick="saveSearchResultAt('+i+')">♡ حفظ</button></div></article>').join('');
+  const items=(data.items||[]).filter(x=>x.id&&x.id.playlistId);
+  if(!items.length){$('youtubeResults').innerHTML='<div class="empty">لم تظهر قوائم تشغيل لهذا البحث. جرّب كتابة اسم المسلسل بشكل آخر.</div>';return}
+  const ids=items.map(x=>x.id.playlistId).join(',');
+  const detailResponse=await fetch('https://www.googleapis.com/youtube/v3/playlists?part=snippet,contentDetails&id='+encodeURIComponent(ids)+'&key='+encodeURIComponent(key));
+  const details=await detailResponse.json();if(!detailResponse.ok)throw new Error(details?.error?.message||'تعذّر تحميل تفاصيل قوائم التشغيل.');
+  const byId=new Map((details.items||[]).map(x=>[x.id,x]));
+  const lists=items.map(item=>{const id=item.id.playlistId,detail=byId.get(id),sn=detail?.snippet||item.snippet||{},thumbs=sn.thumbnails||{};return {id,title:sn.title||'قائمة تشغيل',channel:sn.channelTitle||'YouTube',count:detail?.contentDetails?.itemCount||0,thumb:thumbs.high?.url||thumbs.medium?.url||thumbs.default?.url||''}});
+  $('youtubeResults').innerHTML='<div class="hint">اختر قائمة تشغيل لعرض حلقاتها. عدد الحلقات يظهر إذا وفره YouTube.</div>'+lists.map(p=>'<article class="card"><div class="video-row"><img class="poster" style="object-fit:cover" src="'+esc(p.thumb)+'" alt=""><div class="meta"><strong>'+esc(p.title)+'</strong><small>'+esc(p.channel)+' · '+p.count+' فيديو</small></div></div><div class="actions"><button class="primary" onclick="openYouTubePlaylist(\''+esc(p.id)+'\',\''+esc(p.title).replaceAll("'","&#39;")+'\')">عرض الحلقات ▶</button></div></article>').join('');
  }catch(e){$('youtubeResults').innerHTML='<div class="empty">'+esc(e.message||'حدث خطأ أثناء البحث.')+'<br>تأكد من تفعيل YouTube Data API v3 وصحة المفتاح وقيوده في Google Cloud.</div>'}
+}
+async function openYouTubePlaylist(playlistId,title,pageToken=''){
+ const key=getApiKey();if(!key)return toast('أضف مفتاح YouTube API أولاً.');
+ if(!pageToken){currentPlaylistId=playlistId;currentPlaylistTitle=title;currentPlaylistNextPage='';searchResults=[];currentSearchIndex=-1;$('resultsTitle').textContent=title;$('youtubeResults').innerHTML='<div class="empty">جارٍ تحميل حلقات القائمة…</div>';}
+ try{
+  let url='https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&maxResults=50&playlistId='+encodeURIComponent(playlistId)+'&key='+encodeURIComponent(key);
+  if(pageToken)url+='&pageToken='+encodeURIComponent(pageToken);
+  const response=await fetch(url),data=await response.json();if(!response.ok)throw new Error(data?.error?.message||'تعذّر تحميل حلقات القائمة.');
+  const episodes=(data.items||[]).filter(x=>x.snippet?.resourceId?.videoId).map(x=>({id:x.snippet.resourceId.videoId,title:x.snippet.title||'حلقة',channel:x.snippet.videoOwnerChannelTitle||x.snippet.channelTitle||'YouTube',thumb:x.snippet.thumbnails?.medium?.url||x.snippet.thumbnails?.default?.url||''}));
+  if(!pageToken)searchResults=episodes;else searchResults=searchResults.concat(episodes);
+  currentPlaylistNextPage=data.nextPageToken||'';renderPlaylistEpisodes();
+ }catch(e){$('youtubeResults').innerHTML='<div class="empty">'+esc(e.message||'تعذّر تحميل الحلقات.')+'</div>'}
+}
+function renderPlaylistEpisodes(){
+ $('resultsTitle').textContent=currentPlaylistTitle+' · '+searchResults.length+' حلقة محمّلة';
+ if(!searchResults.length){$('youtubeResults').innerHTML='<div class="empty">لا توجد حلقات متاحة في هذه القائمة.</div>';return}
+ $('youtubeResults').innerHTML='<div class="actions"><button class="secondary" onclick="runYouTubeSearch(currentSearch)">رجوع إلى قوائم التشغيل</button></div>'+searchResults.map((item,i)=>'<article class="card"><div class="video-row"><img class="poster" style="object-fit:cover" src="'+esc(item.thumb)+'" alt=""><div class="meta"><strong>'+(i+1)+'. '+esc(item.title)+'</strong><small>'+esc(item.channel)+'</small></div></div><div class="actions"><button class="primary" onclick="playSearchResultAt('+i+')">▶ مشاهدة الحلقة</button><button class="secondary" onclick="saveSearchResultAt('+i+')">♡ حفظ</button></div></article>').join('')+(currentPlaylistNextPage?'<button class="primary" style="width:100%;margin:8px 0" onclick="openYouTubePlaylist(currentPlaylistId,currentPlaylistTitle,currentPlaylistNextPage)">تحميل المزيد من الحلقات</button>':'');
 }
 function saveSearchResult(videoId,title){
  if(videos.some(v=>getVideoId(v.url)===videoId)){toast('الفيديو موجود مسبقاً في مكتبتك.');return}
