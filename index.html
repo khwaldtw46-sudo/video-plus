@@ -75,7 +75,7 @@ header{width:100%;min-width:0}
 #player.mini #playerFrame iframe{display:block!important;width:100%!important;height:100%!important;aspect-ratio:16/9!important;border:0!important;border-radius:8px!important;background:#000!important}
 #player.mini #watchDetails,#player.mini #episodeControls,#player.mini #relatedVideos{display:none!important}
 #player.mini.dragging{transition:none!important;opacity:.97}
-#player.expanded{display:block;position:relative;z-index:1;width:auto;right:auto;bottom:auto;margin:0 -14px 22px;padding:0;border:0;background:transparent;border-radius:0;box-shadow:none;overflow:visible}
+#player.expanded{display:block!important;position:fixed!important;z-index:9998!important;left:8px!important;right:8px!important;top:calc(54px + env(safe-area-inset-top))!important;bottom:calc(82px + env(safe-area-inset-bottom))!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important;overflow:auto!important;background:#101014!important;border:1px solid var(--line)!important;border-radius:16px!important;box-shadow:0 12px 40px #000b!important}
 #player.expanded .player-top{display:flex}
 #player.expanded #watchDetails,#player.expanded #episodeControls,#player.expanded #relatedVideos{display:block}
 @media(max-width:600px){#player.mini{left:6px!important;right:6px!important;bottom:calc(76px + env(safe-area-inset-bottom))!important;grid-template-columns:minmax(0,1fr) 112px!important;height:74px!important;min-height:74px!important;padding:6px 7px!important;gap:7px!important}#player.mini #playerFrame{width:112px!important;height:63px!important}#player.mini .player-top strong{font-size:11px!important}}
@@ -83,7 +83,7 @@ header{width:100%;min-width:0}
 <body>
 <header><div><div class="brand">VIDEO <span>PLUS</span></div><div class="tagline">نسخة تجريبية لتنظيم روابط الفيديو</div></div><div class="avatar">VP</div></header>
 <main>
-<section id="player" class="player"><div class="player-top"><strong id="playerTitle" onpointerdown="startMiniDrag(event)">مشغّل Video Plus</strong><div class="mini-controls"><button class="secondary" id="miniPlayback" onclick="toggleMiniPlayback()">Ⅱ</button><button class="secondary" onclick="showScreen('searchResults')">⤢</button><button class="secondary" onclick="closePlayer()">×</button></div></div><div id="playerFrame"></div><div id="watchDetails" class="watch-details"><h2 id="watchVideoTitle"></h2></div><div id="episodeControls" class="actions" style="display:none;justify-content:space-between"><button class="secondary" id="previousEpisode" onclick="playAdjacent(-1)">← الحلقة السابقة</button><button class="primary" id="nextEpisode" onclick="playAdjacent(1)">الحلقة التالية →</button></div><div id="relatedVideos" class="related-videos"></div></section>
+
 
 <section id="home" class="screen active">
 <div class="compact-search"><input id="searchInput" type="search" placeholder="ابحث عن مسلسل أو حلقة…"><button class="primary" onclick="searchVideos()">بحث</button></div>
@@ -99,6 +99,8 @@ header{width:100%;min-width:0}
 <section id="searchResults" class="screen"><div class="section-head"><h2 id="resultsTitle">نتائج البحث</h2><button class="secondary" onclick="showScreen('home')">رجوع</button></div><div id="youtubeResults"><div class="empty">البحث الخارجي غير مفعّل حالياً. أضف رابط فيديو إلى مكتبتك لتشغيله.</div></div></section>
 
 </main>
+<section id="player" class="player"><div class="player-top"><strong id="playerTitle" onpointerdown="startMiniDrag(event)">مشغّل Video Plus</strong><div class="mini-controls"><button class="secondary" id="miniPlayback" onclick="toggleMiniPlayback()">Ⅱ</button><button class="secondary" onclick="showScreen('searchResults')">⤢</button><button class="secondary" onclick="closePlayer()">×</button></div></div><div id="playerFrame"></div><div id="watchDetails" class="watch-details"><h2 id="watchVideoTitle"></h2></div><div id="episodeControls" class="actions" style="display:none;justify-content:space-between"><button class="secondary" id="previousEpisode" onclick="playAdjacent(-1)">← الحلقة السابقة</button><button class="primary" id="nextEpisode" onclick="playAdjacent(1)">الحلقة التالية →</button></div><div id="relatedVideos" class="related-videos"></div></section>
+
 <nav class="bottom-nav"><button class="active" data-screen="home" onclick="showScreen('home')"><b>⌂</b>الرئيسية</button><button data-screen="history" onclick="showScreen('history')"><b>◷</b>السجل</button><button data-screen="downloads" onclick="showScreen('downloads')"><b>⬇</b>التنزيلات</button><button data-screen="account" onclick="showScreen('account')"><b>☻</b>حسابي</button><button data-screen="settings" onclick="showScreen('settings')"><b>⚙</b>إعدادات</button></nav>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script>
@@ -200,7 +202,7 @@ async function playSearchItem(index,fallbackId,fallbackTitle){
  const item=searchResults[index]||{id:fallbackId,title:fallbackTitle};if(!item||!item.id)return;
  currentSearchIndex=searchResults.length?index:-1;
  showScreen('searchResults');
- const playerSection=$('player'),resultsSection=$('searchResults');if(playerSection&&resultsSection&&playerSection.parentNode!==resultsSection)resultsSection.insertBefore(playerSection,resultsSection.firstChild);
+
  $('playerTitle').textContent=item.title||'فيديو YouTube';window.currentWatchItem=item;const wt=$('watchVideoTitle');if(wt)wt.textContent=item.title||'فيديو YouTube';const wc=$('watchChannelName');if(wc)wc.textContent=item.channel||currentPlaylistTitle||'YouTube';const ws=$('watchVideoStats');if(ws)ws.textContent=(item.views?Number(item.views).toLocaleString('ar')+' مشاهدة · ':'')+'مشاهدة عبر Video Plus';const wd=$('watchDescription');if(wd)wd.textContent='أنت تشاهد هذا الفيديو عبر مشغّل YouTube الرسمي داخل Video Plus. قد تختلف إمكانية التشغيل والتعليقات حسب إعدادات صاحب الفيديو.';
  $('playerFrame').innerHTML='<div class="empty">جارٍ تجهيز الفيديو…</div>';
  $('player').classList.add('show');
