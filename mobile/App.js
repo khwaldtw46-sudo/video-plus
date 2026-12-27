@@ -34,6 +34,20 @@ export default function App() {
     } catch (_) {}
   };
 
+  const handleOpenWindow = (event) => {
+    const targetUrl = event?.nativeEvent?.targetUrl || "";
+    try {
+      const parsed = new URL(targetUrl);
+      if (parsed.protocol === "https:" && web.current) {
+        // Load target=_blank links in the existing in-app WebView instead of
+        // allowing the site to create a separate browser window.
+        web.current.injectJavaScript(`window.location.href = ${JSON.stringify(parsed.href)}; true;`);
+      } else if (parsed.protocol === "mailto:" || parsed.protocol === "tel:") {
+        Linking.openURL(parsed.href).catch(() => {});
+      }
+    } catch (_) {}
+  };
+
   const handleNavigation = (request) => {
     const url = request.url || "";
     // Keep secure web destinations inside the app's native WebView.
@@ -63,7 +77,7 @@ export default function App() {
           domStorageEnabled
           allowsInlineMediaPlayback
           mediaPlaybackRequiresUserAction={false}
-          setSupportMultipleWindows={false}
+          setSupportMultipleWindows={true}\n          javaScriptCanOpenWindowsAutomatically={true}\n          onOpenWindow={handleOpenWindow}
           allowsBackForwardNavigationGestures
           sharedCookiesEnabled
           thirdPartyCookiesEnabled
