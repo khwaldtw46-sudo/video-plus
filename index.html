@@ -114,16 +114,17 @@ const VP_BROWSER_HISTORY_KEY='vp_browser_history_v1';
 function browserGo(){const el=$('browserAddress');const raw=(el?.value||'').trim();if(!raw)return toast('اكتب اسم موقع أو كلمة للبحث.');let url='';if(raw.startsWith('https://')){url=raw}else if(raw.startsWith('http://')){return toast('استخدم رابط HTTPS آمن.')}else if(raw.includes('.')&&!raw.includes(' ')){url='https://'+raw}else{url='https://www.google.com/search?q='+encodeURIComponent(raw)}saveBrowserVisit(url,raw);window.location.href=url;}
 function openVideoSource(name){
  if(name==='youtube'){
-  // Native iOS/Android builds use the full YouTube website inside the app WebView.
-  // Safari/PWA keeps the in-app search fallback because it cannot host a native WebView.
+  // Native iOS/Android builds open the full YouTube website inside the native WebView.
+  // Safari/PWA uses the YouTube Data API search experience; it cannot embed the full YouTube site.
   if(window.VP_NATIVE_DOWNLOAD===true){
    saveBrowserVisit('https://m.youtube.com/','YouTube · داخل Video Plus');
    window.location.href='https://m.youtube.com/';
    return;
   }
   showScreen('searchResults');
-  const title=$('resultsTitle');if(title)title.textContent='YouTube · بحث داخل VIDEO PLUS';
-  const results=$('youtubeResults');if(results)results.innerHTML='<div class="browser-search" style="margin:12px 0 18px"><span>⌕</span><input id="searchInput" type="search" placeholder="ابحث عن مسلسل أو فيديو على YouTube" onkeydown="if(event.key===\'Enter\')searchVideos()"><button onclick="searchVideos()" aria-label="بحث">⌕</button></div><div class="empty">ابحث هنا، وستُفتح الفيديوهات المتاحة للتضمين داخل مشغّل VIDEO PLUS.</div>';
+  const title=$('resultsTitle');if(title)title.textContent='YouTube';
+  const results=$('youtubeResults');
+  if(results)results.innerHTML='<div class="form-card" style="margin:12px 0 16px"><div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><span class="source-icon yt" style="width:42px;height:42px;display:grid;place-items:center;border-radius:13px;background:#e52343;color:white;font-size:20px">▶</span><div><strong style="display:block;font-size:17px">YouTube داخل VIDEO PLUS</strong><small style="color:var(--muted)">ابحث عن الفيديوهات وشاهد المتاح منها</small></div></div><div class="browser-search"><span>⌕</span><input id="searchInput" type="search" placeholder="اسم مسلسل أو فيديو أو قناة" onkeydown="if(event.key===\'Enter\')searchVideos()"><button onclick="searchVideos()" aria-label="بحث">⌕</button></div><p class="hint" style="margin:12px 2px 0">تظهر نتائج البحث عبر خدمة YouTube API. تشغيل الفيديو يعتمد على سماح YouTube بالتضمين وتوفر مفتاح API.</p></div><div class="empty">اكتب اسم الفيديو أو القناة بالأعلى ثم اضغط بحث.</div>';
   const input=$('searchInput');if(input)input.focus();
   saveBrowserVisit('https://www.youtube.com/','YouTube · بحث داخل التطبيق');
   return;
