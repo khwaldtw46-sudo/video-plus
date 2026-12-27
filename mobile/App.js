@@ -77,7 +77,9 @@ export default function App() {
           domStorageEnabled
           allowsInlineMediaPlayback
           mediaPlaybackRequiresUserAction={false}
-          setSupportMultipleWindows={true}\n          javaScriptCanOpenWindowsAutomatically={true}\n          onOpenWindow={handleOpenWindow}
+          setSupportMultipleWindows={true}
+          javaScriptCanOpenWindowsAutomatically={true}
+          onOpenWindow={handleOpenWindow}
           allowsBackForwardNavigationGestures
           sharedCookiesEnabled
           thirdPartyCookiesEnabled
